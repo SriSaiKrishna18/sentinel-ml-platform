@@ -1,0 +1,57 @@
+# Sentinel ML Platform - Docker Compose
+# Development and production deployment configuration
+
+version: '3.8'
+
+services:
+  sentinel-ml:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sentinel-ml-platform
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production
+      - SECRET_KEY=${SECRET_KEY:-sentinel-ml-secret-key-change-in-prod}
+      - DATABASE_URL=sqlite:///sentinel_ml.db
+    volumes:
+      - ./models:/app/models:ro
+      - ./data:/app/data:ro
+      - sentinel_logs:/app/logs
+      - sentinel_db:/app/instance
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:5000/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # Development service with hot reload
+  sentinel-ml-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sentinel-ml-dev
+    ports:
+      - "5001:5000"
+    environment:
+      - FLASK_ENV=development
+      - FLASK_DEBUG=1
+    volumes:
+      - .:/app
+      - /app/__pycache__
+    command: python app.py
+    profiles:
+      - dev
+
+volumes:
+  sentinel_logs:
+    driver: local
+  sentinel_db:
+    driver: local
+
+networks:
+  default:
+    name: sentinel-network
